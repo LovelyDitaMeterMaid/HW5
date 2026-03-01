@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const express = require('express');
 const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
@@ -14,10 +15,19 @@ const DB = 'chatapp';
 let db;
 
 async function connect() {
+  if (!URI || typeof URI !== 'string' || !URI.startsWith('mongodb')) {
+    throw new Error('Missing or invalid MongoDB URI');
+  }
   const client = await MongoClient.connect(URI);
   db = client.db(DB);
   console.log('MongoDB connected');
 }
+
+app.use('/api', (req, res, next) => {
+  if (req.path.startsWith('/youtube') || req.path.includes('generate-image')) return next();
+  if (!db) return res.status(503).json({ error: 'Database not connected. Add REACT_APP_MONGODB_URI to .env' });
+  next();
+});
 
 app.get('/', (req, res) => {
   res.send(`
@@ -33,6 +43,97 @@ app.get('/', (req, res) => {
   `);
 });
 
+// ── YouTube channel download (no DB required) ─────────────────────────────────
+
+const { downloadChannelData } = require('./youtube');
+
+app.post('/api/youtube/channel', async (req, res) => {
+  const { channelUrl, maxVideos = 10 } = req.body || {};
+  const max = Math.min(100, Math.max(1, parseInt(maxVideos, 10) || 10));
+  if (!channelUrl || typeof channelUrl !== 'string' || !channelUrl.trim()) {
+    return res.status(400).json({ error: 'channelUrl is required' });
+  }
+  try {
+    res.setHeader('Content-Type', 'application/x-ndjson');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    if (res.flushHeaders) res.flushHeaders();
+
+    const send = (obj) => res.write(JSON.stringify(obj) + '\n');
+
+    const data = await downloadChannelData(channelUrl.trim(), max, (current, total, videoId) => {
+      send({ type: 'progress', current, total, videoId });
+    });
+    send({ type: 'done', data });
+    res.end();
+  } catch (err) {
+    if (res.headersSent) return;
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Image generation (Gemini image-capable model, no DB required) ─────────────
+
+const GEMINI_KEY = process.env.REACT_APP_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+const IMAGE_MODEL = 'gemini-2.0-flash-exp-image-generation';
+
+app.post('/api/generate-image', async (req, res) => {
+  if (!GEMINI_KEY) return res.status(500).json({ error: 'Gemini API key not configured' });
+  const { prompt, anchorImageBase64, anchorMimeType } = req.body || {};
+  if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
+    return res.status(400).json({ error: 'prompt is required' });
+  }
+  try {
+    const parts = [{ text: prompt.trim() }];
+    if (anchorImageBase64 && anchorMimeType) {
+      parts.push({
+        inlineData: {
+          mimeType: anchorMimeType || 'image/png',
+          data: anchorImageBase64,
+        },
+      });
+    }
+    const body = {
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseModalities: ['TEXT', 'IMAGE'],
+        responseMimeType: 'text/plain',
+      },
+    };
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`;
+    const apiRes = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await apiRes.json();
+    if (!apiRes.ok) {
+      const err = data?.error?.message || JSON.stringify(data);
+      return res.status(apiRes.status).json({ error: err });
+    }
+    const candidate = data.candidates?.[0];
+    if (!candidate?.content?.parts?.length) {
+      return res.status(502).json({ error: 'No content in response' });
+    }
+    let text = '';
+    let imageBase64 = null;
+    let mimeType = 'image/png';
+    for (const part of candidate.content.parts) {
+      if (part.text) text += part.text;
+      if (part.inlineData) {
+        imageBase64 = part.inlineData.data;
+        mimeType = part.inlineData.mimeType || mimeType;
+      }
+    }
+    if (!imageBase64) return res.status(502).json({ error: 'No image in response' });
+    res.json({ text: text.trim() || 'Here’s your generated image.', imageBase64, mimeType });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── DB routes ────────────────────────────────────────────────────────────────
+
 app.get('/api/status', async (req, res) => {
   try {
     const usersCount = await db.collection('users').countDocuments();
@@ -47,7 +148,7 @@ app.get('/api/status', async (req, res) => {
 
 app.post('/api/users', async (req, res) => {
   try {
-    const { username, password, email } = req.body;
+    const { username, password, email, firstName, lastName } = req.body;
     if (!username || !password)
       return res.status(400).json({ error: 'Username and password required' });
     const name = String(username).trim().toLowerCase();
@@ -58,6 +159,8 @@ app.post('/api/users', async (req, res) => {
       username: name,
       password: hashed,
       email: email ? String(email).trim().toLowerCase() : null,
+      firstName: firstName ? String(firstName).trim() : null,
+      lastName: lastName ? String(lastName).trim() : null,
       createdAt: new Date().toISOString(),
     });
     res.json({ ok: true });
@@ -76,7 +179,12 @@ app.post('/api/users/login', async (req, res) => {
     if (!user) return res.status(401).json({ error: 'User not found' });
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(401).json({ error: 'Invalid password' });
-    res.json({ ok: true, username: name });
+    res.json({
+      ok: true,
+      username: name,
+      firstName: user.firstName || null,
+      lastName: user.lastName || null,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -216,5 +324,6 @@ connect()
   })
   .catch((err) => {
     console.error('MongoDB connection failed:', err.message);
-    process.exit(1);
+    console.log('Server starting without DB — set REACT_APP_MONGODB_URI in .env to enable database.');
+    app.listen(PORT, () => console.log(`Server on http://localhost:${PORT}`));
   });

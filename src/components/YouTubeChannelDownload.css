@@ -1,0 +1,141 @@
+.yt-download-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #0a0e17 0%, #131a28 100%);
+  padding: 2rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.yt-download-card {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 2rem;
+  width: 100%;
+  max-width: 520px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.yt-download-title {
+  font-family: 'Inter', sans-serif;
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+}
+
+.yt-download-desc {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0 0 1.5rem;
+}
+
+.yt-download-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.yt-label {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.yt-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  color: #fff;
+  font-size: 1rem;
+}
+
+.yt-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.yt-input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.yt-input-num {
+  width: 6rem;
+}
+
+.yt-button {
+  margin-top: 0.5rem;
+  padding: 0.85rem 1.25rem;
+  background: #00356b;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.yt-button:hover:not(:disabled) {
+  background: #004080;
+}
+
+.yt-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.yt-progress-wrap {
+  margin-top: 1.5rem;
+}
+
+.yt-progress-bar {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.yt-progress-fill {
+  height: 100%;
+  background: #00356b;
+  border-radius: 4px;
+  transition: width 0.2s ease;
+}
+
+.yt-progress-text {
+  display: block;
+  margin-top: 0.5rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85rem;
+}
+
+.yt-error {
+  margin-top: 1rem;
+  color: #f87171;
+  font-size: 0.9rem;
+}
+
+.yt-result {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.yt-result-summary {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.95rem;
+  margin: 0 0 1rem;
+}
+
+.yt-download-json-btn {
+  background: #0d9488;
+}
+
+.yt-download-json-btn:hover:not(:disabled) {
+  background: #0f766e;
+}

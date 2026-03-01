@@ -5,3 +5,53 @@
 .App {
   min-height: 100vh;
 }
+
+.app-with-tabs {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-tabs {
+  display: flex;
+  gap: 0;
+  background: rgba(0, 0, 0, 0.4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 0 1rem;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.app-with-tabs .chat-layout {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.app-with-tabs .yt-download-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.app-tab {
+  padding: 0.85rem 1.25rem;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.app-tab:hover {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.app-tab.active {
+  color: #fff;
+  border-bottom-color: #00356b;
+}
